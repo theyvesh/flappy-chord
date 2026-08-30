@@ -61,6 +61,7 @@
       height: 540px;
       background: #0b0c16;
       cursor: pointer;
+      touch-action: none;
     }
 
     /* ─── Touch / action buttons ─────────────────────────────── */
@@ -649,19 +650,41 @@ class FlappyChordGame {
       }
     });
 
+    // Comprehensive Mobile Touch & Pointer Event Handlers
     this.canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      audio.ensureContext();
       this.handleInputPress();
       this.isThrusting = true;
+      if (e.pointerId !== undefined) {
+        try { this.canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      }
     });
 
-    window.addEventListener('pointerup', () => {
+    const endPointerAction = (e) => {
+      e.preventDefault();
       this.isThrusting = false;
-    });
+    };
 
-    window.addEventListener('pointercancel', () => {
+    window.addEventListener('pointerup', endPointerAction);
+    window.addEventListener('pointercancel', endPointerAction);
+
+    this.canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      audio.ensureContext();
+      if (!this.isThrusting) {
+        this.handleInputPress();
+      }
+      this.isThrusting = true;
+    }, { passive: false });
+
+    const endTouchAction = (e) => {
+      e.preventDefault();
       this.isThrusting = false;
-    });
+    };
+
+    window.addEventListener('touchend', endTouchAction, { passive: false });
+    window.addEventListener('touchcancel', endTouchAction, { passive: false });
 
     document.getElementById('btnReplay').addEventListener('click', (e) => {
       e.stopPropagation();
