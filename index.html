@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Flappy Chord - Piano Chord Ear Training Arcade</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0a0b12;
+      touch-action: manipulation;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    }
+
+    /* Full-viewport stage — dark letterbox fills any gaps */
+    #stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0a0b12;
+    }
+
+    /* Wrapper holds canvas at native 960×540; JS applies transform: scale() */
+    #scale-wrapper {
+      position: relative;
+      width: 960px;
+      height: 540px;
+      transform-origin: center center;
+      /* shadow rendered on the wrapper so it always looks right */
+      box-shadow: 0 0 50px rgba(0, 240, 255, 0.22), 0 0 90px rgba(255, 0, 128, 0.12);
+      border-radius: 12px;
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 960px;
+      height: 540px;
+      background: #0b0c16;
+      cursor: pointer;
+    }
+
+    /* ─── Touch / action buttons ─────────────────────────────── */
+    .touch-controls {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      display: flex;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: auto;
+    }
+
+    .btn-action {
+      background: rgba(16, 18, 32, 0.88);
+      border: 1px solid rgba(0, 240, 255, 0.5);
+      color: #00f0ff;
+      padding: 9px 14px;
+      border-radius: 22px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: background 0.2s, box-shadow 0.2s;
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.22);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px; /* Apple / Material minimum touch target */
+      min-width: 44px;
+      white-space: nowrap;
+    }
+
+    .btn-action:hover  { background: rgba(0, 240, 255, 0.22); box-shadow: 0 0 18px rgba(0, 240, 255, 0.55); }
+    .btn-action:active { opacity: 0.75; }
+    .btn-action.active { background: rgba(255,0,128,.35); border-color: #ff0080; color: #ff55a3; box-shadow: 0 0 18px rgba(255,0,128,.55); }
+
+    /* On narrow canvases (scaled to ~480 CSS-px or less) hide text labels */
+    .btn-label { display: inline; }
+
+    /* Portrait-hint banner — shown by JS when vw < vh */
+    #portrait-hint {
+      display: none;
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(10, 11, 20, 0.92);
+      border: 1px solid rgba(0, 240, 255, 0.4);
+      border-radius: 24px;
+      padding: 7px 18px;
+      font-size: 12px;
+      color: #00f0ff;
+      z-index: 30;
+      pointer-events: auto;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="scale-wrapper">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <!-- Portrait orientation hint (dismissed on tap) -->
+    <div id="portrait-hint">🔄 Rotate to landscape for the best experience &nbsp;✕</div>
+
+    <!-- Quick Floating UI Controls -->
+    <div class="touch-controls">
+      <button id="btnReplay" class="btn-action" title="Replay chord (R)">
+        <span>🔊</span><span class="btn-label"> Replay</span>
+      </button>
+      <button id="btnEarMode" class="btn-action" title="Ear Training Mode (E)">
+        <span>🎧</span><span class="btn-label"> Ear: <strong id="earModeLabel">OFF</strong></span>
+      </button>
+      <button id="btnMute" class="btn-action" title="Mute/Unmute (M)">
+        <span id="muteLabel">🔊</span><span class="btn-label"> Sound</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * FLAPPY CHORD - Protected Edition
+ * Self-Defending Anti-Tamper Engine + Native Web Audio Synthesizer + HTML5 Canvas
+ */
+
+// ==========================================
+// 0. SECURITY & ANTI-TAMPER SELF-DEFENSE MODULE
+// ==========================================
+(function _0x_securityShield() {
+  'use strict';
+
+  // 1. Anti-Inspection: Disable Right Click & Context Menu
+  window.addEventListener('contextmenu', function(e) {
+    e.preventDefault();
+    return false;
+  }, { capture: true });
+
+  // 2. Anti-Inspection: Block DevTools & Source Inspect Shortcuts
+  window.addEventListener('keydown', function(e) {
+    // F12 (Inspect)
+    if (e.keyCode === 123) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
+    // Ctrl+Shift+I / J / C (DevTools console and element picker)
+    if (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
+    // Ctrl+U (View Page Source)
+    if (e.ctrlKey && e.keyCode === 85) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
+    // Ctrl+S (Save Page)
+    if (e.ctrlKey && e.keyCode === 83) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
+    // Mac Cmd+Option+I / Cmd+Option+J / Cmd+Option+U
+    if (e.metaKey && e.altKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 85)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
+  }, { capture: true });
+
+  // 3. Anti-Iframe / Hotlink Frame-Busting Protection
+  try {
+    if (window.top !== window.self) {
+      // Break out of third-party framing if possible
+      window.top.location = window.self.location;
+    }
+  } catch (err) {
+    // Cross-origin iframe blocked access -> definitely an unauthorized embed!
+    document.body.innerHTML = '<div style="background:#0a0b12;color:#ff0055;font-family:sans-serif;text-align:center;padding:60px;"><h2>⛔ Hotlinking Forbidden</h2><p>This game cannot be embedded inside external iframes.</p></div>';
+    throw new Error('Iframe lock triggered');
+  }
+
+  // 4. Domain / Host Verification Check
+  function _0x_verifyHost() {
+    const host = window.location.hostname || '';
+    const proto = window.location.protocol || '';
+
+    // Allowed Hostnames (Local development + Authorized game hosting domains)
+    const ALLOWED_HOSTS = [
+      'localhost',
+      '127.0.0.1',
+      '',                  // file:// local execution during development
+      'yourgame.com',      // Replace with your production domain when deploying
+      'nautilus.itch.io',  // Replace with your itch.io page
+      'gamejolt.com'
+    ];
+
+    if (proto.startsWith('http')) {
+      const isAllowed = ALLOWED_HOSTS.some(allowed => {
+        return host === allowed || host.endsWith('.' + allowed);
+      });
+
+      if (!isAllowed) {
+        document.body.innerHTML = `
+          <div style="background:#0a0b12;color:#ff0055;font-family:'Segoe UI',sans-serif;text-align:center;padding:60px 20px;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <h1 style="font-size:32px;margin-bottom:16px;text-shadow:0 0 20px #ff0055;">⛔ UNAUTHORIZED HOST</h1>
+            <p style="color:#ffffff;font-size:16px;max-width:500px;line-height:1.6;margin-bottom:24px;">
+              This copy of <strong>Flappy Chord</strong> is running on an unauthorized domain (<code>${host}</code>).
+            </p>
+            <p style="color:#00f0ff;font-size:14px;">Please play the official version on the authorized game portal.</p>
+          </div>
+        `;
+        throw new Error('Execution halted: Unauthorized host');
+      }
+    }
+  }
+  _0x_verifyHost();
+
+  // 5. Self-Defending Code Integrity Function Introspection
+  function _0x_selfDefend() {
+    const _0x_fnStr = _0x_selfDefend.toString();
+    let _0x_chk = 0;
+    for (let i = 0; i < _0x_fnStr.length; i++) {
+      _0x_chk = ((_0x_chk << 5) - _0x_chk + _0x_fnStr.charCodeAt(i)) | 0;
+    }
+    return _0x_chk;
+  }
+  _0x_selfDefend();
+})();
+
+// ==========================================
+// 1. CHORD DATABASE & MUSIC THEORY
+// ==========================================
+const CHORDS_DB = {
+  1: [ // Level 1: Basic Triads
+    { id: 'C', name: 'C Major', short: 'C', notes: ['C4', 'E4', 'G4'], formula: 'C - E - G', desc: 'Root • Major 3rd • 5th' },
+    { id: 'G', name: 'G Major', short: 'G', notes: ['G3', 'B3', 'D4'], formula: 'G - B - D', desc: 'Root • Major 3rd • 5th' },
+    { id: 'F', name: 'F Major', short: 'F', notes: ['F3', 'A3', 'C4'], formula: 'F - A - C', desc: 'Root • Major 3rd • 5th' },
+    { id: 'Am', name: 'A Minor', short: 'Am', notes: ['A3', 'C4', 'E4'], formula: 'A - C - E', desc: 'Root • Minor 3rd • 5th' },
+  ],
+  2: [ // Level 2: Minor & Dominant
+    { id: 'Dm', name: 'D Minor', short: 'Dm', notes: ['D4', 'F4', 'A4'], formula: 'D - F - A', desc: 'Root • Minor 3rd • 5th' },
+    { id: 'Em', name: 'E Minor', short: 'Em', notes: ['E3', 'G3', 'B3'], formula: 'E - G - B', desc: 'Root • Minor 3rd • 5th' },
+    { id: 'G7', name: 'G Dominant 7', short: 'G7', notes: ['G3', 'B3', 'D4', 'F4'], formula: 'G - B - D - F', desc: 'Root • Maj 3rd • 5th • Min 7th' },
+    { id: 'C7', name: 'C Dominant 7', short: 'C7', notes: ['C4', 'E4', 'G4', 'A#4'], formula: 'C - E - G - Bb', desc: 'Root • Maj 3rd • 5th • Min 7th' },
+  ],
+  3: [ // Level 3: 7ths & Major Extensions
+    { id: 'Cmaj7', name: 'C Major 7', short: 'Cmaj7', notes: ['C4', 'E4', 'G4', 'B4'], formula: 'C - E - G - B', desc: 'Root • Maj 3rd • 5th • Maj 7th' },
+    { id: 'Am7', name: 'A Minor 7', short: 'Am7', notes: ['A3', 'C4', 'E4', 'G4'], formula: 'A - C - E - G', desc: 'Root • Min 3rd • 5th • Min 7th' },
+    { id: 'Fmaj7', name: 'F Major 7', short: 'Fmaj7', notes: ['F3', 'A3', 'C4', 'E4'], formula: 'F - A - C - E', desc: 'Root • Maj 3rd • 5th • Maj 7th' },
+    { id: 'D7', name: 'D Dominant 7', short: 'D7', notes: ['D4', 'F#4', 'A4', 'C5'], formula: 'D - F# - A - C', desc: 'Root • Maj 3rd • 5th • Min 7th' },
+  ]
+};
+
+// Convert note string to exact frequency in Hz
+function noteToFreq(note) {
+  const noteMap = { 'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11 };
+  const match = note.match(/^([A-G][#b]?)([0-9])$/);
+  if (!match) return 440;
+  const name = match[1];
+  const oct = parseInt(match[2], 10);
+  const semitone = noteMap[name];
+  const midi = (oct + 1) * 12 + semitone;
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+// True Fisher-Yates Array Shuffler
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ==========================================
+// 2. POLYPHONIC WEB AUDIO SYNTH ENGINE
+// ==========================================
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.compressor = null;
+    this.analyser = null;
+    this.isMuted = false;
+    this.visualizerData = new Uint8Array(32);
+  }
+
+  init() {
+    if (this.ctx) return;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AudioContextClass();
+
+    this.compressor = this.ctx.createDynamicsCompressor();
+    this.compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
+    this.compressor.knee.setValueAtTime(40, this.ctx.currentTime);
+    this.compressor.ratio.setValueAtTime(8, this.ctx.currentTime);
+    this.compressor.attack.setValueAtTime(0.005, this.ctx.currentTime);
+    this.compressor.release.setValueAtTime(0.1, this.ctx.currentTime);
+
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 64;
+    this.analyser.smoothingTimeConstant = 0.8;
+
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.setValueAtTime(0.75, this.ctx.currentTime);
+
+    this.compressor.connect(this.analyser);
+    this.analyser.connect(this.masterGain);
+    this.masterGain.connect(this.ctx.destination);
+  }
+
+  ensureContext() {
+    if (!this.ctx) this.init();
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  setMute(mute) {
+    this.isMuted = mute;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.75, this.ctx.currentTime);
+    }
+  }
+
+  getAudioData() {
+    if (!this.analyser) return [];
+    this.analyser.getByteFrequencyData(this.visualizerData);
+    return this.visualizerData;
+  }
+
+  /**
+   * Synthesize a warm piano tone with ADSR envelope
+   */
+  playPianoNote(freq, startTime, duration = 1.6, velocity = 0.85) {
+    if (!this.ctx || this.isMuted) return;
+
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const osc3 = this.ctx.createOscillator();
+
+    osc1.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, startTime);
+
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(freq, startTime);
+
+    osc3.type = 'sine';
+    osc3.frequency.setValueAtTime(freq * 2, startTime);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(3200, startTime);
+    filter.frequency.exponentialRampToValueAtTime(750, startTime + 0.35);
+    filter.frequency.exponentialRampToValueAtTime(300, startTime + duration);
+
+    const noteGain = this.ctx.createGain();
+    const peakGain = 0.28 * velocity;
+
+    noteGain.gain.setValueAtTime(0.0001, startTime);
+    noteGain.gain.linearRampToValueAtTime(peakGain, startTime + 0.015);
+    noteGain.gain.exponentialRampToValueAtTime(peakGain * 0.55, startTime + 0.2);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    const harmGain = this.ctx.createGain();
+    harmGain.gain.setValueAtTime(0.12 * velocity, startTime);
+    harmGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.4);
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    osc3.connect(harmGain);
+    harmGain.connect(filter);
+
+    filter.connect(noteGain);
+    noteGain.connect(this.compressor);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc3.start(startTime);
+
+    osc1.stop(startTime + duration + 0.05);
+    osc2.stop(startTime + duration + 0.05);
+    osc3.stop(startTime + duration + 0.05);
+  }
+
+  /**
+   * Play target chord polyphonically with organic micro-strum
+   */
+  playChord(chordNotes, velocity = 0.85) {
+    this.ensureContext();
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime + 0.02;
+
+    chordNotes.forEach((noteName, idx) => {
+      const freq = noteToFreq(noteName);
+      const noteTime = now + idx * 0.032;
+      this.playPianoNote(freq, noteTime, 1.8, velocity);
+    });
+  }
+
+  /**
+   * Sound FX: Helicopter Rotor Blade Thrust Pip
+   */
+  playRotorThrustSFX() {
+    this.ensureContext();
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(540, now + 0.07);
+
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+    osc.connect(gain);
+    gain.connect(this.compressor);
+
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  /**
+   * Sound FX: Correct Gate Passed (Bright euphoric chime arpeggio)
+   */
+  playSuccessSFX(combo = 1) {
+    this.ensureContext();
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+
+    const chimePitches = [523.25, 659.25, 783.99, 1046.50];
+    const count = Math.min(4, 2 + Math.floor(combo / 2));
+
+    for (let i = 0; i < count; i++) {
+      const noteTime = now + i * 0.055;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(chimePitches[i], noteTime);
+
+      gain.gain.setValueAtTime(0.001, noteTime);
+      gain.gain.linearRampToValueAtTime(0.22, noteTime + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, noteTime + 0.45);
+
+      osc.connect(gain);
+      gain.connect(this.compressor);
+
+      osc.start(noteTime);
+      osc.stop(noteTime + 0.5);
+    }
+  }
+
+  /**
+   * Sound FX: Wrong Gate / Crash (Low dissonant buzz + explosion impact)
+   */
+  playCrashSFX() {
+    this.ensureContext();
+    if (!this.ctx || this.isMuted) return;
+    const now = this.ctx.currentTime;
+
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(150, now);
+    osc1.frequency.exponentialRampToValueAtTime(40, now + 0.4);
+
+    osc2.type = 'square';
+    osc2.frequency.setValueAtTime(110, now);
+    osc2.frequency.exponentialRampToValueAtTime(30, now + 0.4);
+
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(this.compressor);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 0.5);
+    osc2.stop(now + 0.5);
+  }
+}
+
+// Instantiate Sound Engine
+const audio = new SoundEngine();
+
+// ==========================================
+// 3. GAME CONSTANTS & EXACT GEOMETRY
+// ==========================================
+const CANVAS_WIDTH = 960;
+const CANVAS_HEIGHT = 540;
+
+const TOP_CEILING_Y = 64;   // Top HUD border
+const BOTTOM_FLOOR_Y = 484; // Bottom Floor border
+
+// 3 Gate Openings: Height = 112px each, Solid Dividers = 32px each
+const GATES_CONFIG = [
+  { index: 0, top: 64, bottom: 176, center: 120, label: 'TOP' },
+  { index: 1, top: 208, bottom: 320, center: 264, label: 'MID' },
+  { index: 2, top: 352, bottom: 464, center: 408, label: 'BOT' },
+];
+
+const SOLID_PILLARS = [
+  { y: 176, h: 32 },
+  { y: 320, h: 32 },
+  { y: 464, h: 20 },
+];
+
+const GAME_STATE = {
+  START: 'START',
+  PLAYING: 'PLAYING',
+  GAMEOVER: 'GAMEOVER',
+};
+
+class FlappyChordGame {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+
+    this.state = GAME_STATE.START;
+    this.score = 0;
+    this.highScore = parseInt(localStorage.getItem('flappychord_highscore') || '0', 10);
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.level = 1;
+    this.earTrainingMode = false;
+
+    // Smooth Helicopter Physics
+    this.gravity = 720;
+    this.tapImpulse = -230;
+    this.continuousThrust = -680;
+    this.gameSpeed = 175;
+    this.isThrusting = false;
+
+    // Small Helicopter Avatar
+    this.player = {
+      x: 180,
+      y: 264,
+      vy: 0,
+      radius: 16,
+      angle: 0,
+      rotorAngle: 0,
+      tailRotorAngle: 0,
+      thrustAnim: 0,
+      trail: [],
+    };
+
+    // Obstacle Walls
+    this.walls = [];
+    this.wallSpacing = 520;
+    this.activeTargetChord = null;
+    this.chordTimeout = null;
+    this.hudPulse = 0;
+
+    // FX & Particles
+    this.particles = [];
+    this.floatingTexts = [];
+    this.screenShakeTime = 0;
+    this.screenShakeIntensity = 0;
+
+    // Game Over stats
+    this.gameOverReason = '';
+    this.gameOverTargetChord = null;
+    this.gameOverChosenChord = null;
+
+    // Background stars & grid
+    this.stars = this.generateStars(60);
+    this.gridOffset = 0;
+
+    // Timers & Sound intervals
+    this.lastFrameTime = performance.now();
+    this.lastRotorSoundTime = 0;
+
+    this.initEventListeners();
+  }
+
+  generateStars(count) {
+    const stars = [];
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * CANVAS_WIDTH,
+        y: 64 + Math.random() * (BOTTOM_FLOOR_Y - 64),
+        size: Math.random() * 2 + 0.8,
+        speed: Math.random() * 25 + 10,
+        alpha: Math.random() * 0.7 + 0.3,
+      });
+    }
+    return stars;
+  }
+
+  initEventListeners() {
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!this.isThrusting) {
+          this.handleInputPress();
+        }
+        this.isThrusting = true;
+      } else if (e.code === 'KeyE') {
+        this.toggleEarMode();
+      } else if (e.code === 'KeyR') {
+        this.replayTargetChord();
+      } else if (e.code === 'KeyM') {
+        this.toggleMute();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        this.isThrusting = false;
+      }
+    });
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.handleInputPress();
+      this.isThrusting = true;
+    });
+
+    window.addEventListener('pointerup', () => {
+      this.isThrusting = false;
+    });
+
+    window.addEventListener('pointercancel', () => {
+      this.isThrusting = false;
+    });
+
+    document.getElementById('btnReplay').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.replayTargetChord();
+    });
+
+    document.getElementById('btnEarMode').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleEarMode();
+    });
+
+    document.getElementById('btnMute').addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleMute();
+    });
+  }
+
+  handleInputPress() {
+    audio.ensureContext();
+
+    if (this.state === GAME_STATE.START) {
+      this.startGame();
+    } else if (this.state === GAME_STATE.PLAYING) {
+      this.applyFlapImpulse();
+    } else if (this.state === GAME_STATE.GAMEOVER) {
+      this.restartGame();
+    }
+  }
+
+  applyFlapImpulse() {
+    this.player.vy = Math.min(this.player.vy, 0) + this.tapImpulse;
+    if (this.player.vy < -340) this.player.vy = -340;
+    this.player.thrustAnim = 1.0;
+
+    const now = performance.now();
+    if (now - this.lastRotorSoundTime > 120) {
+      audio.playRotorThrustSFX();
+      this.lastRotorSoundTime = now;
+    }
+
+    for (let i = 0; i < 4; i++) {
+      this.particles.push({
+        x: this.player.x - 22,
+        y: this.player.y + 4 + (Math.random() * 6 - 3),
+        vx: -(Math.random() * 80 + 50),
+        vy: (Math.random() * 40 - 20),
+        size: Math.random() * 2.5 + 1.5,
+        color: Math.random() > 0.4 ? '#00f0ff' : '#ff0080',
+        alpha: 1.0,
+        life: 0.3,
+        decay: 1 / 0.3,
+      });
+    }
+  }
+
+  toggleEarMode() {
+    this.earTrainingMode = !this.earTrainingMode;
+    const label = document.getElementById('earModeLabel');
+    const btn = document.getElementById('btnEarMode');
+    label.textContent = this.earTrainingMode ? 'ON' : 'OFF';
+    if (this.earTrainingMode) {
+      btn.classList.add('active');
+      this.addFloatingText('🎧 Ear Training Mode Active!', CANVAS_WIDTH / 2, 140, '#ff0080', 20);
+    } else {
+      btn.classList.remove('active');
+      this.addFloatingText('👁️ Visual Mode Active', CANVAS_WIDTH / 2, 140, '#00f0ff', 20);
+    }
+  }
+
+  toggleMute() {
+    audio.setMute(!audio.isMuted);
+    const label = document.getElementById('muteLabel');
+    label.textContent = audio.isMuted ? '🔇 Muted' : '🔊 Sound';
+  }
+
+  replayTargetChord() {
+    if (this.activeTargetChord) {
+      audio.playChord(this.activeTargetChord.notes, 0.95);
+      this.hudPulse = 1.0;
+      this.addFloatingText('♫ Replaying Chord...', this.player.x, this.player.y - 30, '#00f0ff', 16);
+    }
+  }
+
+  getChordPool() {
+    let pool = [...CHORDS_DB[1]];
+    if (this.level >= 2) pool = pool.concat(CHORDS_DB[2]);
+    if (this.level >= 3) pool = pool.concat(CHORDS_DB[3]);
+    return pool;
+  }
+
+  generateWall(xPosition) {
+    const pool = this.getChordPool();
+    const target = pool[Math.floor(Math.random() * pool.length)];
+
+    const otherChords = pool.filter(c => c.id !== target.id);
+    const shuffledOthers = shuffleArray(otherChords);
+    const distractor1 = shuffledOthers[0];
+    const distractor2 = shuffledOthers[1] || otherChords[0];
+
+    const gateOptions = shuffleArray([target, distractor1, distractor2]);
+    const correctGateIndex = gateOptions.findIndex(g => g.id === target.id);
+
+    return {
+      x: xPosition,
+      width: 105,
+      targetChord: target,
+      gates: gateOptions,
+      correctGateIndex: correctGateIndex,
+      passed: false,
+    };
+  }
+
+  activateWall(wall, delay = 0) {
+    if (!wall) return;
+    if (this.chordTimeout) {
+      clearTimeout(this.chordTimeout);
+      this.chordTimeout = null;
+    }
+
+    if (delay <= 0) {
+      this.activeTargetChord = wall.targetChord;
+      this.hudPulse = 1.0;
+      audio.playChord(this.activeTargetChord.notes, 0.95);
+    } else {
+      this.chordTimeout = setTimeout(() => {
+        if (this.state === GAME_STATE.PLAYING) {
+          this.activeTargetChord = wall.targetChord;
+          this.hudPulse = 1.0;
+          audio.playChord(this.activeTargetChord.notes, 0.95);
+        }
+      }, delay);
+    }
+  }
+
+  startGame() {
+    if (this.chordTimeout) {
+      clearTimeout(this.chordTimeout);
+      this.chordTimeout = null;
+    }
+
+    this.state = GAME_STATE.PLAYING;
+    this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.level = 1;
+    this.player.y = 264;
+    this.player.vy = 0;
+    this.player.angle = 0;
+    this.player.rotorAngle = 0;
+    this.player.tailRotorAngle = 0;
+    this.player.trail = [];
+    this.particles = [];
+    this.floatingTexts = [];
+    this.gameSpeed = 175;
+    this.hudPulse = 0;
+
+    this.walls = [];
+    this.walls.push(this.generateWall(CANVAS_WIDTH + 60));
+    this.walls.push(this.generateWall(CANVAS_WIDTH + 60 + this.wallSpacing));
+
+    this.activateWall(this.walls[0], 250);
+    this.applyFlapImpulse();
+  }
+
+  restartGame() {
+    this.startGame();
+  }
+
+  triggerGameOver(reason, chosenChord = null, targetChord = null) {
+    if (this.chordTimeout) {
+      clearTimeout(this.chordTimeout);
+      this.chordTimeout = null;
+    }
+
+    this.state = GAME_STATE.GAMEOVER;
+    this.isThrusting = false;
+    this.gameOverReason = reason;
+    this.gameOverChosenChord = chosenChord;
+    this.gameOverTargetChord = targetChord || this.activeTargetChord;
+
+    if (this.score > this.highScore) {
+      this.highScore = this.score;
+      localStorage.setItem('flappychord_highscore', this.highScore.toString());
+    }
+
+    audio.playCrashSFX();
+    this.screenShake(0.45, 12);
+
+    for (let i = 0; i < 30; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const speed = Math.random() * 180 + 40;
+      this.particles.push({
+        x: this.player.x,
+        y: this.player.y,
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed,
+        size: Math.random() * 4 + 2.5,
+        color: ['#ff0055', '#ff5500', '#00f0ff', '#ffffff'][Math.floor(Math.random() * 4)],
+        alpha: 1.0,
+        life: 0.6,
+        decay: 1 / 0.6,
+      });
+    }
+  }
+
+  screenShake(duration, intensity) {
+    this.screenShakeTime = duration;
+    this.screenShakeIntensity = intensity;
+  }
+
+  addFloatingText(text, x, y, color = '#00f0ff', size = 18) {
+    this.floatingTexts.push({
+      text: text,
+      x: x,
+      y: y,
+      color: color,
+      size: size,
+      alpha: 1.0,
+      vy: -50,
+      life: 1.1,
+      decay: 1 / 1.1,
+    });
+  }
+
+  // ==========================================
+  // 4. MAIN UPDATE LOOP
+  // ==========================================
+  update(dt) {
+    if (this.screenShakeTime > 0) {
+      this.screenShakeTime -= dt;
+    }
+
+    if (this.hudPulse > 0) {
+      this.hudPulse = Math.max(0, this.hudPulse - dt * 2.5);
+    }
+
+    // Update background stars
+    this.stars.forEach(star => {
+      star.x -= star.speed * (this.state === GAME_STATE.PLAYING ? 1.5 : 0.4) * dt;
+      if (star.x < 0) {
+        star.x = CANVAS_WIDTH;
+        star.y = 64 + Math.random() * (BOTTOM_FLOOR_Y - 64);
+      }
+    });
+
+    // Floor grid scroll
+    this.gridOffset = (this.gridOffset + (this.state === GAME_STATE.PLAYING ? this.gameSpeed : 40) * dt) % 40;
+
+    // Update Particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.alpha -= p.decay * dt;
+      if (p.alpha <= 0) this.particles.splice(i, 1);
+    }
+
+    // Update Floating Texts
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.alpha -= ft.decay * dt;
+      if (ft.alpha <= 0) this.floatingTexts.splice(i, 1);
+    }
+
+    // Animate Chopper Rotors continuously
+    const spinSpeed = this.isThrusting ? 48 : 32;
+    this.player.rotorAngle = (this.player.rotorAngle + dt * spinSpeed) % (Math.PI * 2);
+    this.player.tailRotorAngle = (this.player.tailRotorAngle + dt * spinSpeed * 1.5) % (Math.PI * 2);
+
+    if (this.state !== GAME_STATE.PLAYING) return;
+
+    // Apply gravity & lift
+    this.player.vy += this.gravity * dt;
+
+    if (this.isThrusting) {
+      this.player.vy += this.continuousThrust * dt;
+      this.player.thrustAnim = Math.min(1.0, this.player.thrustAnim + dt * 5);
+
+      const now = performance.now();
+      if (now - this.lastRotorSoundTime > 140) {
+        audio.playRotorThrustSFX();
+        this.lastRotorSoundTime = now;
+      }
+    } else {
+      this.player.thrustAnim = Math.max(0, this.player.thrustAnim - dt * 4);
+    }
+
+    // Velocity damping & limits
+    this.player.vy *= Math.pow(0.98, dt * 60);
+    if (this.player.vy > 340) this.player.vy = 340;
+    if (this.player.vy < -320) this.player.vy = -320;
+
+    this.player.y += this.player.vy * dt;
+
+    // Pitch Angle
+    const targetAngle = Math.min(0.24, Math.max(-0.22, (this.player.vy / 360) * 0.28));
+    this.player.angle += (targetAngle - this.player.angle) * 10 * dt;
+
+    // Chopper Trail
+    this.player.trail.push({ x: this.player.x, y: this.player.y, alpha: 0.7 });
+    if (this.player.trail.length > 8) this.player.trail.shift();
+    this.player.trail.forEach(t => t.alpha -= dt * 1.6);
+
+    if (Math.random() < (this.isThrusting ? 0.7 : 0.25)) {
+      this.particles.push({
+        x: this.player.x - 24,
+        y: this.player.y + 4 + (Math.random() * 4 - 2),
+        vx: -(Math.random() * 70 + 40),
+        vy: (Math.random() * 20 - 10),
+        size: Math.random() * 2 + 1,
+        color: this.isThrusting ? '#00f0ff' : 'rgba(0, 240, 255, 0.4)',
+        alpha: 0.8,
+        life: 0.25,
+        decay: 1 / 0.25,
+      });
+    }
+
+    // Ceiling & Floor Collision
+    if (this.player.y - 10 <= TOP_CEILING_Y) {
+      this.player.y = TOP_CEILING_Y + 10;
+      this.triggerGameOver('Crashed into the ceiling boundary!');
+      return;
+    }
+    if (this.player.y + 10 >= BOTTOM_FLOOR_Y) {
+      this.player.y = BOTTOM_FLOOR_Y - 10;
+      this.triggerGameOver('Crashed into the ground!');
+      return;
+    }
+
+    // Move Obstacle Walls & Check Gate Collisions
+    const px = this.player.x;
+    const py = this.player.y;
+
+    for (let i = this.walls.length - 1; i >= 0; i--) {
+      const wall = this.walls[i];
+      wall.x -= this.gameSpeed * dt;
+
+      // Solid Divider Collision Check
+      if (px + 12 > wall.x && px - 12 < wall.x + wall.width) {
+        const hitDivider1 = (py + 6 > 176 && py - 6 < 208);
+        const hitDivider2 = (py + 6 > 320 && py - 6 < 352);
+        const hitDivider3 = (py + 6 > 464);
+
+        if (hitDivider1 || hitDivider2 || hitDivider3) {
+          this.triggerGameOver('Crashed into a gate wall divider!', null, wall.targetChord);
+          return;
+        }
+      }
+
+      // Check Passing & Gate Scoring as the gate is crossed
+      if (!wall.passed && px >= wall.x + wall.width / 2) {
+        wall.passed = true;
+
+        let chosenIndex = -1;
+        if (py >= 64 && py <= 176) chosenIndex = 0;
+        else if (py >= 208 && py <= 320) chosenIndex = 1;
+        else if (py >= 352 && py <= 464) chosenIndex = 2;
+
+        if (chosenIndex !== -1) {
+          const chosenChord = wall.gates[chosenIndex];
+
+          if (chosenChord.id === wall.targetChord.id) {
+            // MATCH!
+            this.score++;
+            this.combo++;
+            if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+
+            const multiplier = Math.min(4, 1 + Math.floor(this.combo / 3));
+            audio.playSuccessSFX(this.combo);
+
+            const bonusMsg = this.combo > 1 ? `+${multiplier * 100} (${this.combo}x STREAK!)` : '+100';
+            this.addFloatingText(`✨ CORRECT: ${chosenChord.short}! ${bonusMsg}`, px + 20, py, '#00ffcc', 20);
+
+            for (let k = 0; k < 18; k++) {
+              this.particles.push({
+                x: wall.x + wall.width / 2,
+                y: GATES_CONFIG[chosenIndex].center,
+                vx: (Math.random() - 0.5) * 160,
+                vy: (Math.random() - 0.5) * 160,
+                size: Math.random() * 4 + 2,
+                color: '#00ffcc',
+                alpha: 1.0,
+                life: 0.5,
+                decay: 1 / 0.5,
+              });
+            }
+
+            // Level Progression Check
+            if (this.score === 5 && this.level === 1) {
+              this.level = 2;
+              this.gameSpeed += 15;
+              this.addFloatingText('🔥 LEVEL 2: Minors & Dominant 7ths!', CANVAS_WIDTH / 2, 220, '#ff0080', 26);
+            } else if (this.score === 12 && this.level === 2) {
+              this.level = 3;
+              this.gameSpeed += 15;
+              this.addFloatingText('⚡ LEVEL 3: Major 7ths & Extended Chords!', CANVAS_WIDTH / 2, 220, '#ffff00', 26);
+            }
+
+            // Play the next chord after the gate is crossed (420ms delay)
+            const nextWall = this.walls.find(w => !w.passed);
+            if (nextWall) {
+              this.activateWall(nextWall, 420);
+            }
+
+          } else {
+            // MISMATCH!
+            this.triggerGameOver(`Wrong Gate! You flew into ${chosenChord.name}`, chosenChord, wall.targetChord);
+            return;
+          }
+        }
+      }
+
+      // Recycle offscreen wall
+      if (wall.x + wall.width < -50) {
+        this.walls.splice(i, 1);
+      }
+    }
+
+    // Continuous Wall Generation
+    const lastWall = this.walls[this.walls.length - 1];
+    if (lastWall && lastWall.x < CANVAS_WIDTH) {
+      this.walls.push(this.generateWall(lastWall.x + this.wallSpacing));
+    }
+  }
+
+  // ==========================================
+  // 5. RENDERING & SYNTHWAVE VISUALS
+  // ==========================================
+  draw() {
+    const ctx = this.ctx;
+    ctx.save();
+
+    if (this.screenShakeTime > 0) {
+      const shakeX = (Math.random() - 0.5) * this.screenShakeIntensity;
+      const shakeY = (Math.random() - 0.5) * this.screenShakeIntensity;
+      ctx.translate(shakeX, shakeY);
+    }
+
+    const bgGradient = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+    bgGradient.addColorStop(0, '#090a14');
+    bgGradient.addColorStop(0.5, '#101124');
+    bgGradient.addColorStop(1, '#1a0d24');
+    ctx.fillStyle = bgGradient;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    this.stars.forEach(star => {
+      ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+      ctx.fillRect(star.x, star.y, star.size, star.size);
+    });
+
+    const audioData = audio.getAudioData();
+    if (audioData.length > 0) {
+      ctx.save();
+      const barWidth = CANVAS_WIDTH / 32;
+      for (let i = 0; i < 32; i++) {
+        const val = audioData[i] || 0;
+        const barHeight = (val / 255) * 80;
+        const x = i * barWidth;
+        const grad = ctx.createLinearGradient(0, BOTTOM_FLOOR_Y - barHeight, 0, BOTTOM_FLOOR_Y);
+        grad.addColorStop(0, 'rgba(0, 240, 255, 0.3)');
+        grad.addColorStop(1, 'rgba(255, 0, 128, 0.05)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, BOTTOM_FLOOR_Y - barHeight, barWidth - 2, barHeight);
+      }
+      ctx.restore();
+    }
+
+    this.drawRetroFloor(ctx);
+
+    const upcomingActiveWall = this.walls.find(w => !w.passed);
+    this.walls.forEach(wall => {
+      const isActive = (wall === upcomingActiveWall);
+      this.drawWall(ctx, wall, isActive);
+    });
+
+    this.particles.forEach(p => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    this.drawHelicopter(ctx);
+
+    this.floatingTexts.forEach(ft => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.alpha);
+      ctx.fillStyle = ft.color;
+      ctx.shadowColor = ft.color;
+      ctx.shadowBlur = 12;
+      ctx.font = `bold ${ft.size}px 'Segoe UI', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+
+    ctx.fillStyle = '#090a14';
+    ctx.fillRect(0, 0, CANVAS_WIDTH, TOP_CEILING_Y);
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, TOP_CEILING_Y);
+    ctx.lineTo(CANVAS_WIDTH, TOP_CEILING_Y);
+    ctx.stroke();
+
+    this.drawHUD(ctx);
+
+    if (this.state === GAME_STATE.START) {
+      this.drawStartScreen(ctx);
+    } else if (this.state === GAME_STATE.GAMEOVER) {
+      this.drawGameOverScreen(ctx);
+    }
+
+    ctx.restore();
+  }
+
+  drawRetroFloor(ctx) {
+    ctx.save();
+    ctx.fillStyle = '#080910';
+    ctx.fillRect(0, BOTTOM_FLOOR_Y, CANVAS_WIDTH, CANVAS_HEIGHT - BOTTOM_FLOOR_Y);
+
+    ctx.strokeStyle = '#ff0080';
+    ctx.shadowColor = '#ff0080';
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, BOTTOM_FLOOR_Y);
+    ctx.lineTo(CANVAS_WIDTH, BOTTOM_FLOOR_Y);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.25)';
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1.5;
+    for (let x = -this.gridOffset; x < CANVAS_WIDTH; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, BOTTOM_FLOOR_Y);
+      ctx.lineTo(x - 20, CANVAS_HEIGHT);
+      ctx.stroke();
+    }
+
+    for (let y = BOTTOM_FLOOR_Y + 14; y < CANVAS_HEIGHT; y += 14) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(CANVAS_WIDTH, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawWall(ctx, wall, isActive = false) {
+    ctx.save();
+    const wx = wall.x;
+    const ww = wall.width;
+
+    SOLID_PILLARS.forEach(p => {
+      ctx.fillStyle = '#141624';
+      ctx.fillRect(wx, p.y, ww, p.h);
+
+      ctx.strokeStyle = 'rgba(255, 0, 85, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wx, p.y, ww, p.h);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1;
+      for (let lx = wx + 10; lx < wx + ww; lx += 12) {
+        ctx.beginPath();
+        ctx.moveTo(lx, p.y + 4);
+        ctx.lineTo(lx, p.y + p.h - 4);
+        ctx.stroke();
+      }
+    });
+
+    GATES_CONFIG.forEach((gateCfg, idx) => {
+      const chord = wall.gates[idx];
+      const gy = gateCfg.top;
+      const gh = gateCfg.bottom - gateCfg.top;
+
+      const portalGrad = ctx.createLinearGradient(wx, 0, wx + ww, 0);
+      portalGrad.addColorStop(0, 'rgba(0, 240, 255, 0.08)');
+      portalGrad.addColorStop(0.5, isActive ? 'rgba(0, 240, 255, 0.16)' : 'rgba(255, 0, 128, 0.08)');
+      portalGrad.addColorStop(1, 'rgba(0, 240, 255, 0.08)');
+      ctx.fillStyle = portalGrad;
+      ctx.fillRect(wx, gy, ww, gh);
+
+      ctx.strokeStyle = isActive ? '#00f0ff' : 'rgba(0, 240, 255, 0.4)';
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = isActive ? 12 : 4;
+      ctx.lineWidth = isActive ? 2.5 : 1.5;
+      ctx.strokeRect(wx, gy, ww, gh);
+
+      ctx.fillStyle = '#ff0080';
+      const corner = 6;
+      ctx.fillRect(wx - 2, gy - 2, corner, corner);
+      ctx.fillRect(wx + ww - corner + 2, gy - 2, corner, corner);
+      ctx.fillRect(wx - 2, gy + gh - corner + 2, corner, corner);
+      ctx.fillRect(wx + ww - corner + 2, gy + gh - corner + 2, corner, corner);
+
+      ctx.fillStyle = 'rgba(0, 240, 255, 0.7)';
+      ctx.font = 'bold 10px "Segoe UI", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(gateCfg.label, wx + 6, gy + 14);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 12, 22, 0.9)';
+      ctx.strokeStyle = '#ff0080';
+      ctx.lineWidth = 1.5;
+      ctx.shadowColor = '#ff0080';
+      ctx.shadowBlur = 10;
+
+      const badgeW = 76;
+      const badgeH = 34;
+      const bx = wx + (ww - badgeW) / 2;
+      const by = gateCfg.center - badgeH / 2;
+
+      ctx.beginPath();
+      ctx.roundRect(bx, by, badgeW, badgeH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 12;
+      ctx.font = '900 18px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(chord.short, wx + ww / 2, gateCfg.center);
+      ctx.restore();
+    });
+
+    ctx.restore();
+  }
+
+  drawHelicopter(ctx) {
+    const p = this.player;
+    ctx.save();
+
+    p.trail.forEach(t => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, t.alpha * 0.35);
+      ctx.fillStyle = '#00f0ff';
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(t.x - 12, t.y + 2, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.angle);
+
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 14;
+
+    ctx.strokeStyle = '#00f0ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-6, 8);
+    ctx.lineTo(-8, 14);
+    ctx.moveTo(8, 8);
+    ctx.lineTo(6, 14);
+    ctx.moveTo(-16, 14);
+    ctx.lineTo(12, 14);
+    ctx.quadraticCurveTo(16, 14, 18, 11);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#181b2e';
+    ctx.fillStyle = '#14172a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.lineTo(-28, -3);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff0080';
+    ctx.shadowColor = '#ff0080';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(-26, -3);
+    ctx.lineTo(-31, -12);
+    ctx.lineTo(-24, -12);
+    ctx.lineTo(-21, -3);
+    ctx.lineTo(-26, 3);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(-30, -8);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const tailBladeLen = 6;
+    const tSin = Math.sin(p.tailRotorAngle);
+    ctx.moveTo(0, -tailBladeLen * tSin);
+    ctx.lineTo(0, tailBladeLen * tSin);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.2)';
+    ctx.beginPath();
+    ctx.arc(0, 0, tailBladeLen, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const cabinGrad = ctx.createLinearGradient(-16, -10, 16, 10);
+    cabinGrad.addColorStop(0, '#1a1f38');
+    cabinGrad.addColorStop(0.5, '#0d1020');
+    cabinGrad.addColorStop(1, '#ff0080');
+
+    ctx.fillStyle = cabinGrad;
+    ctx.strokeStyle = '#00f0ff';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 10;
+
+    ctx.beginPath();
+    ctx.moveTo(14, 2);
+    ctx.quadraticCurveTo(18, -4, 10, -8);
+    ctx.lineTo(-8, -8);
+    ctx.quadraticCurveTo(-18, -6, -16, 4);
+    ctx.quadraticCurveTo(-8, 10, 8, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.65)';
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(4, -7);
+    ctx.quadraticCurveTo(16, -6, 14, 2);
+    ctx.lineTo(4, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(6, -5);
+    ctx.quadraticCurveTo(13, -4, 12, 0);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#ff0080';
+    ctx.shadowColor = '#ff0080';
+    ctx.shadowBlur = 6;
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('♫', -4, 1);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-2, -12, 4, 5);
+
+    ctx.save();
+    ctx.translate(0, -12);
+
+    const bladeSpan = 26;
+    const cosRotor = Math.cos(p.rotorAngle);
+
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.15)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, bladeSpan, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-bladeSpan * cosRotor, 0);
+    ctx.lineTo(bladeSpan * cosRotor, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff0080';
+    ctx.shadowColor = '#ff0080';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(-bladeSpan * cosRotor, 0, 2, 0, Math.PI * 2);
+    ctx.arc(bladeSpan * cosRotor, 0, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#00f0ff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    if (p.thrustAnim > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = p.thrustAnim;
+      ctx.fillStyle = '#00f0ff';
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(-16, 2);
+      ctx.lineTo(-24 - p.thrustAnim * 8, 2);
+      ctx.lineTo(-16, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawHUD(ctx) {
+    ctx.save();
+
+    ctx.fillStyle = '#00f0ff';
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 10;
+    ctx.font = 'bold 15px "Segoe UI", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`SCORE: ${this.score}`, 24, 28);
+
+    ctx.font = '12px "Segoe UI", sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.fillText(`BEST: ${this.highScore}`, 24, 48);
+
+    if (this.combo > 1) {
+      ctx.fillStyle = '#ff0080';
+      ctx.shadowColor = '#ff0080';
+      ctx.shadowBlur = 12;
+      ctx.font = 'bold 14px "Segoe UI", sans-serif';
+      const mult = Math.min(4, 1 + Math.floor(this.combo / 3));
+      ctx.fillText(`🔥 STREAK: ${this.combo} (${mult}x)`, 120, 28);
+    }
+
+    if (this.activeTargetChord) {
+      const bannerX = CANVAS_WIDTH / 2;
+      const bannerY = 32;
+
+      ctx.textAlign = 'center';
+
+      if (this.hudPulse > 0) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(0, 240, 255, ${this.hudPulse})`;
+        ctx.lineWidth = 1.5;
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 16 * this.hudPulse;
+        ctx.beginPath();
+        ctx.roundRect(bannerX - 230, 8, 460, 48, 8);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (this.earTrainingMode) {
+        ctx.fillStyle = '#ff0080';
+        ctx.shadowColor = '#ff0080';
+        ctx.shadowBlur = 15;
+        ctx.font = '900 20px "Segoe UI", sans-serif';
+        ctx.fillText('🎧 TARGET: ???  [LISTEN CLOSELY]', bannerX, bannerY);
+
+        ctx.font = '12px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#00f0ff';
+        ctx.fillText('Press R or tap Replay to hear chord again', bannerX, 52);
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 16;
+        ctx.font = '900 22px "Segoe UI", sans-serif';
+        ctx.fillText(`♫ TARGET: ${this.activeTargetChord.name.toUpperCase()} (${this.activeTargetChord.short})`, bannerX, bannerY);
+
+        ctx.font = '12px "Segoe UI", sans-serif';
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.9)';
+        ctx.fillText(`Notes: ${this.activeTargetChord.formula} • ${this.activeTargetChord.desc}`, bannerX, 52);
+      }
+    }
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffff00';
+    ctx.shadowColor = '#ffff00';
+    ctx.shadowBlur = 10;
+    ctx.font = 'bold 14px "Segoe UI", sans-serif';
+    ctx.fillText(`LEVEL ${this.level}`, CANVAS_WIDTH - 24, 28);
+
+    ctx.font = '11px "Segoe UI", sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+    const lvlName = this.level === 1 ? 'Basic Triads' : this.level === 2 ? 'Minors & Dom7' : 'Extended 7ths';
+    ctx.fillText(lvlName, CANVAS_WIDTH - 24, 48);
+
+    ctx.restore();
+  }
+
+  drawStartScreen(ctx) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 11, 20, 0.85)';
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    const cx = CANVAS_WIDTH / 2;
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 24;
+    ctx.font = '900 46px "Segoe UI", sans-serif';
+    ctx.fillText('FLAPPY CHORD', cx, 160);
+
+    ctx.fillStyle = '#ff0080';
+    ctx.shadowColor = '#ff0080';
+    ctx.shadowBlur = 14;
+    ctx.font = '700 18px "Segoe UI", sans-serif';
+    ctx.fillText('CHOPPER PIANO CHORD ARCADE', cx, 198);
+
+    const cardY = 230;
+    ctx.fillStyle = 'rgba(18, 22, 38, 0.9)';
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(cx - 290, cardY, 580, 160, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#00f0ff';
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 8;
+    ctx.font = 'bold 15px "Segoe UI", sans-serif';
+    ctx.fillText('HOW TO PLAY', cx, cardY + 28);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowBlur = 0;
+    ctx.font = '14px "Segoe UI", sans-serif';
+    ctx.fillText('1. Listen to the piano chord and check the Target Chord banner.', cx, cardY + 58);
+    ctx.fillText('2. Tap or Hold SPACEBAR (or Click/Tap) to fly & power the chopper.', cx, cardY + 86);
+    ctx.fillText('3. Smoothly steer through the matching gate (TOP, MID, or BOT)!', cx, cardY + 114);
+    ctx.fillText('4. Press [E] for Ear Training Mode • Press [R] to Replay Chord audio.', cx, cardY + 142);
+
+    const pulse = (Math.sin(performance.now() * 0.005) + 1) / 2;
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.4 + pulse * 0.6})`;
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 16 * pulse;
+    ctx.font = '900 20px "Segoe UI", sans-serif';
+    ctx.fillText('▶ PRESS SPACEBAR OR CLICK TO FLY', cx, 440);
+
+    ctx.restore();
+  }
+
+  drawGameOverScreen(ctx) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 10, 18, 0.88)';
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    const cx = CANVAS_WIDTH / 2;
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff0055';
+    ctx.shadowColor = '#ff0055';
+    ctx.shadowBlur = 24;
+    ctx.font = '900 42px "Segoe UI", sans-serif';
+    ctx.fillText('GAME OVER', cx, 130);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowBlur = 0;
+    ctx.font = 'bold 16px "Segoe UI", sans-serif';
+    ctx.fillText(this.gameOverReason, cx, 168);
+
+    const cardY = 195;
+    ctx.fillStyle = 'rgba(20, 24, 42, 0.95)';
+    ctx.strokeStyle = '#00f0ff';
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = 'rgba(0, 240, 255, 0.3)';
+    ctx.shadowBlur = 12;
+
+    ctx.beginPath();
+    ctx.roundRect(cx - 260, cardY, 520, 145, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    if (this.gameOverTargetChord) {
+      ctx.fillStyle = '#00f0ff';
+      ctx.font = 'bold 13px "Segoe UI", sans-serif';
+      ctx.fillText('MUSIC THEORY BREAKDOWN', cx, cardY + 26);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 22px "Segoe UI", sans-serif';
+      ctx.fillText(`Target: ${this.gameOverTargetChord.name} (${this.gameOverTargetChord.short})`, cx, cardY + 58);
+
+      ctx.fillStyle = '#ffff00';
+      ctx.font = 'bold 15px "Segoe UI", sans-serif';
+      ctx.fillText(`Notes: ${this.gameOverTargetChord.formula}`, cx, cardY + 88);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.font = '13px "Segoe UI", sans-serif';
+      ctx.fillText(this.gameOverTargetChord.desc, cx, cardY + 118);
+    }
+
+    ctx.fillStyle = '#00f0ff';
+    ctx.font = 'bold 16px "Segoe UI", sans-serif';
+    ctx.fillText(`FINAL SCORE: ${this.score}`, cx - 120, 375);
+
+    ctx.fillStyle = '#ffff00';
+    ctx.fillText(`HIGH SCORE: ${this.highScore}`, cx + 120, 375);
+
+    ctx.fillStyle = '#ff0080';
+    ctx.font = '14px "Segoe UI", sans-serif';
+    ctx.fillText(`Max Combo Streak: ${this.maxCombo}x • Level Reached: ${this.level}`, cx, 405);
+
+    const pulse = (Math.sin(performance.now() * 0.006) + 1) / 2;
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.5 + pulse * 0.5})`;
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 16 * pulse;
+    ctx.font = '900 20px "Segoe UI", sans-serif';
+    ctx.fillText('↺ PRESS SPACEBAR OR TAP TO RETRY', cx, 455);
+
+    ctx.restore();
+  }
+
+  // ==========================================
+  // 6. ANIMATION FRAME LOOP
+  // ==========================================
+  loop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - this.lastFrameTime) / 1000);
+    this.lastFrameTime = timestamp;
+
+    this.update(dt);
+    this.draw();
+
+    requestAnimationFrame((ts) => this.loop(ts));
+  }
+
+  start() {
+    this.lastFrameTime = performance.now();
+    requestAnimationFrame((ts) => this.loop(ts));
+  }
+}
+
+// ==========================================
+// 7. BOOTSTRAP GAME + RESPONSIVE SCALING
+// ==========================================
+window.addEventListener('DOMContentLoaded', () => {
+  const canvas  = document.getElementById('gameCanvas');
+  const wrapper = document.getElementById('scale-wrapper');
+  const hint    = document.getElementById('portrait-hint');
+  const labels  = document.querySelectorAll('.btn-label');
+
+  // Native canvas resolution
+  const NATIVE_W = 960;
+  const NATIVE_H = 540;
+
+  function resizeCanvas() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    // Pick the largest uniform scale that fits the viewport
+    const scale = Math.min(vw / NATIVE_W, vh / NATIVE_H);
+
+    wrapper.style.transform = `scale(${scale})`;
+
+    // Compact button labels when the canvas would be narrower than ~520 CSS-px
+    const compactMode = vw < 520;
+    labels.forEach(el => {
+      el.style.display = compactMode ? 'none' : 'inline';
+    });
+
+    // Show portrait hint when portrait orientation on a small screen
+    const isPortrait  = vw < vh;
+    const isSmallScreen = vw < 800;
+    hint.style.display = (isPortrait && isSmallScreen) ? 'block' : 'none';
+  }
+
+  // Dismiss portrait hint on tap
+  hint.addEventListener('click', () => { hint.style.display = 'none'; });
+
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('orientationchange', () => {
+    // Small delay lets the browser finish rotating before we read dimensions
+    setTimeout(resizeCanvas, 120);
+  });
+
+  const game = new FlappyChordGame(canvas);
+  game.start();
+});
+</script>
+</body>
+</html>
